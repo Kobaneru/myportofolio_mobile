@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:myportofolio_mobile/services/api_client.dart';
@@ -19,14 +21,14 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isSubmitting = false;
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
+    if (_isSubmitting || !_formKey.currentState!.validate()) return;
 
     setState(() {
       _isSubmitting = true;
     });
 
     try {
-      await context.read<AuthState>().login(_username, _password);
+      await context.read<AuthState>().login(_username.trim(), _password);
       if (!mounted) return;
       Navigator.pop(context, true);
     } on ApiException catch (e) {
@@ -39,11 +41,13 @@ class _LoginScreenState extends State<LoginScreen> {
         ),
       );
     } on http.ClientException {
+      _showConnectionError();
+    } on TimeoutException {
+      _showConnectionError();
+    } on FormatException {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tidak bisa menghubungi server. Coba lagi.'),
-        ),
+        const SnackBar(content: Text('Respons login dari server tidak valid.')),
       );
     } finally {
       if (mounted) {
@@ -52,6 +56,15 @@ class _LoginScreenState extends State<LoginScreen> {
         });
       }
     }
+  }
+
+  void _showConnectionError() {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Tidak bisa menghubungi server. Coba lagi.'),
+      ),
+    );
   }
 
   @override
@@ -75,7 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 onChanged: (value) => _username = value,
                 validator: (value) {
-                  if (value == null || value.isEmpty) {
+                  if (value == null || value.trim().isEmpty) {
                     return 'Username cannot be empty!';
                   }
                   return null;

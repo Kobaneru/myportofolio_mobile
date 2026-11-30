@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:myportofolio_mobile/models/experience.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:myportofolio_mobile/models/experience.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
 import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
@@ -135,13 +137,7 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
   }
 
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) return;
-
-    if (!await ensureLoggedIn(context)) return;
-    if (!mounted) return;
-
-    final token = context.read<AuthState>().token;
-    if (token == null) return;
+    if (_isSubmitting || !_formKey.currentState!.validate()) return;
 
     final startDate = _startDate!;
     final endDate = _endDate;
@@ -160,11 +156,18 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
     );
 
     try {
-      await context.read<ApiClient>().createExperience(
+      if (!await ensureLoggedIn(context) || !mounted) return;
+      final token = context.read<AuthState>().token;
+      if (token == null) return;
+
+      final saved = await context.read<ApiClient>().createExperience(
         newExperience,
         token: token,
       );
       if (!mounted) return;
+      setState(() {
+        _isSubmitting = false;
+      });
 
       await showDialog<void>(
         context: context,
@@ -175,10 +178,14 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Nama Pengalaman: $_experienceName'),
-                  Text('Deskripsi: $_description'),
-                  Text('Kategori: ${_categories[_category]}'),
-                  Text('URL Thumbnail: $_experienceLink'),
+                  Text('Nama Pengalaman: ${saved.title}'),
+                  Text('Deskripsi: ${saved.description}'),
+                  Text(
+                    'Kategori: ${_categories[saved.category] ?? saved.category}',
+                  ),
+                  Text(
+                    'URL Thumbnail: ${saved.thumbnail.isEmpty ? '—' : saved.thumbnail}',
+                  ),
                   Text('Tanggal Mulai: ${_formatDate(startDate)}'),
                   Text(
                     'Tanggal Selesai: ${endDate == null ? '—' : _formatDate(endDate)}',
@@ -204,33 +211,19 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
       if (!mounted) return;
       if (e.statusCode == 401) {
         context.read<AuthState>().clearSession();
-        if (!mounted) return;
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              content: Text('Sesi berakhir. Silakan login kembali.'),
-            ),
-          );
-        await ensureLoggedIn(context);
+        _showError('Sesi berakhir. Silakan login kembali.');
+        if (await ensureLoggedIn(context) && mounted) {
+          ScaffoldMessenger.of(context).removeCurrentSnackBar();
+        }
+      } else if (e.statusCode == 403) {
+        _showError('Akun ini tidak memiliki izin menambah pengalaman.');
       } else {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(
-                'Gagal menyimpan pengalaman (HTTP ${e.statusCode}).',
-              ),
-            ),
-          );
+        _showError('Gagal menyimpan pengalaman (HTTP ${e.statusCode}).');
       }
     } on http.ClientException {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Tidak bisa menghubungi server. Coba lagi.'),
-        ),
-      );
+      _showError('Tidak bisa menghubungi server. Coba lagi.');
+    } on TimeoutException {
+      _showError('Server belum merespons. Cek daftar sebelum menyimpan ulang.');
     } finally {
       if (mounted) {
         setState(() {
@@ -238,6 +231,13 @@ class _ExperienceFormPageState extends State<ExperienceFormPage> {
         });
       }
     }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   @override

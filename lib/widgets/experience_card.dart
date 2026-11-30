@@ -1,11 +1,10 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
-import 'package:myportofolio_mobile/services/auth_state.dart';
 import 'package:myportofolio_mobile/widgets/auth_guard.dart';
-import 'package:provider/provider.dart';
 
 class ItemCard extends StatelessWidget {
   final ItemHomepage item;
@@ -21,15 +20,6 @@ class ItemCard extends StatelessWidget {
       child: InkWell(
         // Aksi ketika kartu ditekan oleh pengguna.
         onTap: () async {
-          // Menampilkan SnackBar dengan pesan interaktif.
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(
-              SnackBar(
-                content: Text("Kamu telah menekan tombol ${item.name}!"),
-              ),
-            );
-
           // Navigate ke halaman yang sesuai
           if (item.name == "Lihat Pengalaman") {
             Navigator.push(
@@ -38,42 +28,41 @@ class ItemCard extends StatelessWidget {
                 builder: (context) => const ExperienceListScreen(),
               ),
             );
-          }
-
-          if (item.name == "Tambah Pengalaman") {
+          } else if (item.name == "Tambah Pengalaman") {
             if (!await ensureLoggedIn(context)) return;
             if (!context.mounted) return;
-            Navigator.push(
+            final created = await Navigator.push<bool>(
               context,
-              MaterialPageRoute(builder: (context) => ExperienceFormPage()),
+              MaterialPageRoute<bool>(
+                builder: (_) => const ExperienceFormPage(),
+              ),
             );
-          }
-
-          if (item.name == "Tambah Pendidikan") {
-            if (!await ensureLoggedIn(context)) return;
-            if (!context.mounted) return;
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (context) => EducationFormPage()),
-            );
-          }
-
-          if (item.name == "Logout") {
-            final authState = context.read<AuthState>();
-            if (!authState.isLoggedIn) {
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  const SnackBar(content: Text("Kamu belum login.")),
-                );
-              return;
+            if (created == true && context.mounted) {
+              await Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const ExperienceListScreen(),
+                ),
+              );
             }
-
-            await authState.logout();
-            if (!context.mounted) return;
-            ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(const SnackBar(content: Text("Berhasil logout!")));
+          } else if (item.name == "Lihat Pendidikan") {
+            Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => const EducationListScreen(),
+              ),
+            );
+          } else if (item.name == "Tambah Pendidikan") {
+            if (await openEducationForm(context) && context.mounted) {
+              await Navigator.push<void>(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => const EducationListScreen(),
+                ),
+              );
+            }
+          } else if (item.name == "Logout") {
+            await logoutAndNotify(context);
           }
         },
         child: Container(

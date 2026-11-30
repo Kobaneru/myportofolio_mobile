@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 import 'package:myportofolio_mobile/config.dart';
+import 'package:myportofolio_mobile/models/education.dart';
 import 'package:myportofolio_mobile/models/experience.dart';
 
 /// Exception thrown when an API request returns a non-2xx status code.
@@ -23,18 +24,33 @@ class ApiClient {
   final http.Client _client;
   final String baseUrl;
 
-  Uri _uri(String path) => Uri.parse('$baseUrl$path');
+  static const _timeout = Duration(seconds: 15);
+  static const _experiencesPath = '/api/v1/experiences/';
+  static const _educationsPath = '/api/v1/educations/';
 
-  Future<List<Experience>> getExperiences() async {
-    final response = await _client.get(
-      _uri('/api/v1/experiences/'),
-      headers: const {'Accept': 'application/json'},
-    );
+  Uri _uri(String path) {
+    final base = baseUrl.replaceFirst(RegExp(r'/+$'), '');
+    return Uri.parse('$base$path');
+  }
+
+  Future<List<Experience>> getExperiences() =>
+      _getEntries(_experiencesPath, Experience.fromJson);
+
+  Future<List<Education>> getEducations() =>
+      _getEntries(_educationsPath, Education.fromJson);
+
+  Future<List<T>> _getEntries<T>(
+    String path,
+    T Function(Map<String, dynamic>) fromJson,
+  ) async {
+    final response = await _client
+        .get(_uri(path), headers: const {'Accept': 'application/json'})
+        .timeout(_timeout);
     _ensureSuccess(response);
 
     final decoded = jsonDecode(response.body) as List<dynamic>;
     return decoded
-        .map((item) => Experience.fromJson(item as Map<String, dynamic>))
+        .map((item) => fromJson(item as Map<String, dynamic>))
         .toList();
   }
 
@@ -42,44 +58,77 @@ class ApiClient {
     Experience experience, {
     required String token,
   }) async {
-    final response = await _client.post(
-      _uri('/api/v1/experiences/'),
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json; charset=UTF-8',
-        'Authorization': 'Token $token',
-      },
-      body: jsonEncode({
-        ...experience.toJson(),
-        if (experience.endedAt.isEmpty) 'ended_at': null,
-      }),
+    final data = await _createEntry(_experiencesPath, {
+      ...experience.toJson(),
+      if (experience.endedAt.isEmpty) 'ended_at': null,
+    }, token: token);
+    return Experience.fromJson(data);
+  }
+
+  Future<Education> createEducation(
+    Education education, {
+    required String token,
+  }) async {
+    final data = await _createEntry(
+      _educationsPath,
+      education.toJson(),
+      token: token,
     );
+    return Education.fromJson(data);
+  }
+
+  Future<Map<String, dynamic>> _createEntry(
+    String path,
+    Map<String, dynamic> data, {
+    required String token,
+  }) async {
+    final response = await _client
+        .post(
+          _uri(path),
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json; charset=UTF-8',
+            'Authorization': 'Token $token',
+          },
+          body: jsonEncode(data),
+        )
+        .timeout(_timeout);
     _ensureSuccess(response);
 
-    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-    return Experience.fromJson(decoded);
+    return jsonDecode(response.body) as Map<String, dynamic>;
   }
 
   Future<String> obtainToken(String username, String password) async {
-    final response = await _client.post(
-      _uri('/api/v1/auth/token/'),
-      headers: const {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json; charset=UTF-8',
-      },
-      body: jsonEncode({'username': username, 'password': password}),
-    );
+    final response = await _client
+        .post(
+          _uri('/api/v1/auth/token/'),
+          headers: const {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json; charset=UTF-8',
+          },
+          body: jsonEncode({'username': username, 'password': password}),
+        )
+        .timeout(_timeout);
     _ensureSuccess(response);
 
-    final decoded = jsonDecode(response.body) as Map<String, dynamic>;
-    return decoded['token'] as String;
+    final decoded = jsonDecode(response.body);
+    final token = decoded is Map<String, dynamic> ? decoded['token'] : null;
+    if (token is! String || token.isEmpty) {
+      throw const FormatException('Missing authentication token');
+    }
+    return token;
   }
 
   Future<void> logout({required String token}) async {
-    final response = await _client.post(
-      _uri('/api/v1/auth/logout/'),
-      headers: {'Accept': 'application/json', 'Authorization': 'Token $token'},
-    );
+    final response = await _client
+        .post(
+          _uri('/api/v1/auth/logout/'),
+          headers: {
+            'Accept': 'application/json',
+            'Authorization': 'Token $token',
+          },
+        )
+        .timeout(_timeout);
     _ensureSuccess(response);
   }
 

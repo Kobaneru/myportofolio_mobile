@@ -66,6 +66,19 @@ class ExperienceDetailScreen extends StatelessWidget {
               experience.description,
               style: Theme.of(context).textTheme.bodyLarge,
             ),
+            const SizedBox(height: 16),
+            Text('Stars: ${experience.starCount}'),
+            Text(
+              'Starred by: ${experience.starredByNames.isEmpty ? '—' : experience.starredByNames}',
+            ),
+            Text(
+              'Starred by current viewer: ${experience.isStarred ? 'Yes' : 'No'}',
+            ),
+            const SizedBox(height: 16),
+            SelectableText('ID: ${experience.id ?? '—'}'),
+            SelectableText(
+              'Thumbnail URL: ${experience.thumbnail.isEmpty ? '—' : experience.thumbnail}',
+            ),
           ],
         ),
       ),

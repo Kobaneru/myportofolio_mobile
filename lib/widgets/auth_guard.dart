@@ -15,3 +15,16 @@ Future<bool> ensureLoggedIn(BuildContext context) async {
 
   return loggedIn ?? false;
 }
+
+Future<void> logoutAndNotify(BuildContext context) async {
+  final auth = context.read<AuthState>();
+  final message = auth.isLoggedIn
+      ? await auth.logout()
+            ? 'Berhasil logout!'
+            : 'Sesi lokal dihapus. Logout di server belum terkonfirmasi.'
+      : 'Kamu belum login.';
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+}

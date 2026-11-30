@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:myportofolio_mobile/models/experience.dart';
 import 'package:myportofolio_mobile/screens/experience_detail_screen.dart';
+import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:myportofolio_mobile/widgets/portfolio_entry_list.dart';
 import 'package:provider/provider.dart';
 
 class ExperienceListScreen extends StatefulWidget {
@@ -22,6 +25,7 @@ class _ExperienceListScreenState extends State<ExperienceListScreen> {
   }
 
   Future<void> _reload() async {
+    if (!mounted) return;
     final future = context.read<ApiClient>().getExperiences();
     setState(() {
       _experiencesFuture = future;
@@ -38,103 +42,63 @@ class _ExperienceListScreenState extends State<ExperienceListScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Experiences')),
       drawer: LeftDrawer(onExperienceCreated: _reload),
-      body: FutureBuilder<List<Experience>>(
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Add Experience',
+        onPressed: () async {
+          if (!await ensureLoggedIn(context) || !context.mounted) return;
+          final created = await Navigator.push<bool>(
+            context,
+            MaterialPageRoute<bool>(builder: (_) => const ExperienceFormPage()),
+          );
+          if (created == true) await _reload();
+        },
+        child: const Icon(Icons.add),
+      ),
+      body: PortfolioEntryList<Experience>(
         future: _experiencesFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
+        onRefresh: _reload,
+        errorMessage:
+            'Failed to load experiences. Check your connection and try again.',
+        emptyMessage: 'No experiences found.',
+        itemBuilder: (context, experience) {
+          final period = experience.endedAt.isNotEmpty
+              ? '${experience.startedAt} - ${experience.endedAt}'
+              : '${experience.startedAt} - Present';
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(16),
+          return Card(
+            margin: const EdgeInsets.only(bottom: 12),
+            child: ListTile(
+              contentPadding: const EdgeInsets.all(16),
+              title: Text(
+                experience.title,
+                style: Theme.of(context).textTheme.titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Padding(
+                padding: const EdgeInsets.only(top: 8),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Failed to load experiences: ${snapshot.error}',
-                      textAlign: TextAlign.center,
+                      '${experience.category} • $period',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
-                    const SizedBox(height: 12),
-                    ElevatedButton.icon(
-                      onPressed: _reload,
-                      icon: const Icon(Icons.refresh),
-                      label: const Text('Retry'),
+                    const SizedBox(height: 6),
+                    Text(
+                      experience.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-            );
-          }
-
-          final experiences = snapshot.data ?? const <Experience>[];
-          if (experiences.isEmpty) {
-            return RefreshIndicator(
-              onRefresh: _reload,
-              child: LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
-                    ),
-                    child: const Center(child: Text('No experiences found.')),
-                  ),
-                ),
-              ),
-            );
-          }
-
-          return RefreshIndicator(
-            onRefresh: _reload,
-            child: ListView.builder(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(12),
-              itemCount: experiences.length,
-              itemBuilder: (context, index) {
-                final experience = experiences[index];
-                final period = experience.endedAt.isNotEmpty
-                    ? '${experience.startedAt} - ${experience.endedAt}'
-                    : '${experience.startedAt} - Present';
-
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.all(16),
-                    title: Text(
-                      experience.title,
-                      style: Theme.of(context).textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    subtitle: Padding(
-                      padding: const EdgeInsets.only(top: 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${experience.category} • $period',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            experience.description,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute<void>(
-                          builder: (_) =>
-                              ExperienceDetailScreen(experience: experience),
-                        ),
-                      );
-                    },
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) =>
+                        ExperienceDetailScreen(experience: experience),
                   ),
                 );
               },
