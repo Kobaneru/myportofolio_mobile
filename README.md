@@ -1,5 +1,7 @@
 # Personal Portfolio Mobile - PBP
 
+[![CI](https://github.com/Kobaneru/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/Kobaneru/myportofolio_mobile/actions/workflows/main.yaml)
+
 Repositori ini berisi proyek **MyPortfolio Mobile**, aplikasi portofolio pribadi berbasis Flutter dan Dart yang dikembangkan untuk mata kuliah **Pemrograman Berbasis Platform (CSGE602022)**, Fakultas Ilmu Komputer, Universitas Indonesia.
 
 * **Nama:** Jonathan Sebastian Sindhu
@@ -10,7 +12,7 @@ Repositori ini berisi proyek **MyPortfolio Mobile**, aplikasi portofolio pribadi
 
 ## 🚀 Panduan Menjalankan Proyek Secara Lokal
 
-Pastikan Anda telah menginstal Git dan Flutter SDK yang menyertakan Dart **>= 3.13.7 dan < 4.0.0**, sesuai dengan konfigurasi pada `pubspec.yaml`. Tambahkan direktori `flutter/bin` ke `PATH`; Dart SDK sudah disertakan dalam Flutter SDK.
+Pastikan Anda telah menginstal Git dan Flutter SDK **3.47.9** yang menyertakan Dart **3.13.7**, sesuai dengan konfigurasi pada `pubspec.yaml`. Tambahkan direktori `flutter/bin` ke `PATH`; Dart SDK sudah disertakan dalam Flutter SDK.
 
 Siapkan **Google Chrome** sebagai target eksekusi awal. Untuk menjalankan aplikasi di Android, siapkan Android Studio beserta Android SDK, Command-line Tools, Build-Tools, dan Platform-Tools, lalu gunakan emulator Android atau perangkat fisik dengan USB debugging aktif. Anda dapat menggunakan VS Code dengan ekstensi Flutter dan Dart sebagai editor.
 
@@ -33,26 +35,50 @@ Siapkan **Google Chrome** sebagai target eksekusi awal. Untuk menjalankan aplika
    ```
    Ikuti proses persetujuan lisensi, lalu periksa kembali dengan `flutter doctor`.
 
-3. **Instal Dependensi:**
+3. **Instal dependensi dan hasilkan kode model**
    ```bash
    flutter pub get
+   dart run build_runner build --delete-conflicting-outputs
+   ```
+   Jalankan kembali generator setelah mengubah model di `lib/models/`. Versi `build_runner` yang terkunci di proyek ini mengabaikan opsi lama `--delete-conflicting-outputs` dan tetap menghasilkan berkas model.
+
+4. **Siapkan backend Django**
+
+   Untuk pengujian lokal, kloning repositori Django dan jalankan perintah berikut dari direktori backend setelah mengaktifkan virtual environment Python. [Repositori backend dan panduan setup](https://github.com/Kobaneru/myportofolio)
+
+   ```bash
+   python -m pip install -r requirements.txt
+   python manage.py migrate
+   python manage.py createsuperuser
+   python manage.py runserver
    ```
 
-4. **Jalankan Aplikasi Flutter:**
-   Periksa perangkat yang tersedia dan pastikan Chrome terdeteksi:
-   ```bash
-   flutter devices
-   ```
-   Jalankan aplikasi di Google Chrome:
-   ```bash
-   flutter run -d chrome
-   ```
-   Sebagai alternatif, nyalakan emulator Android atau hubungkan perangkat fisik, lalu jalankan `flutter run -d <device_id>` menggunakan ID dari hasil `flutter devices`.
+   Daftar Pendidikan dan Pengalaman dapat diakses tanpa akun. Gunakan akun superuser lokal untuk menguji penambahan entri karena endpoint POST membatasi aksi ini kepada pemilik portofolio. Backend lokal mengizinkan CORS dalam mode pengembangan. [API Pendidikan di PWS](https://jonathan-sebastian52-myportofolio.pws.cs.ui.ac.id/api/v1/educations/) · [API Pengalaman di PWS](https://jonathan-sebastian52-myportofolio.pws.cs.ui.ac.id/api/v1/experiences/)
 
-5. **Periksa Kualitas Kode:**
+5. **Jalankan aplikasi Flutter**
+
+   Periksa perangkat yang tersedia dengan `flutter devices`. Untuk Chrome dengan Django lokal, jalankan perintah berikut.
+
    ```bash
+   flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
+   ```
+
+   Untuk emulator Android, gunakan `flutter run -d <device_id>`. URL bawaan `http://10.0.2.2:8000` mengarah ke Django di komputer host. Untuk perangkat Android fisik dengan backend PWS, jalankan perintah berikut.
+
+   ```bash
+   flutter run -d <device_id> --dart-define=API_BASE_URL=https://jonathan-sebastian52-myportofolio.pws.cs.ui.ac.id
+   ```
+
+6. **Jalankan pemeriksaan lokal**
+   ```bash
+   dart format --output=none --set-exit-if-changed lib test
    flutter analyze
+   flutter test
    ```
+
+7. **Unduh APK dari GitHub Actions**
+
+   Buka run yang lulus untuk commit yang ingin diperiksa lalu unduh dan ekstrak artefak **app-release-apk**. APK CI memakai URL HTTPS PWS secara bawaan. Variabel repositori `API_BASE_URL` dapat digunakan untuk mengganti URL saat workflow berjalan. [Workflow CI](https://github.com/Kobaneru/myportofolio_mobile/actions/workflows/main.yaml)
 
 ---
 
@@ -175,3 +201,45 @@ Dalam pengerjaan Tugas 8, saya memanfaatkan asisten kecerdasan buatan untuk mend
 Usulan awal Codex memakai dua key tambahan untuk membaca nilai tanggal. Setelah saya menanyakan alasan penggunaan key terpisah, implementasi disesuaikan agar satu `_formKey` cukup untuk validasi formulir, dengan nilai tanggal disimpan di state halaman untuk ringkasan. Saya juga mengoreksi hasil audit yang semula menganggap opsi **Add Project** harus dipulihkan. Asisten dosen mengizinkan opsi tersebut diganti dengan **Experiences** pada proyek ini.
 
 Saya memeriksa saran layout dan navigasi terhadap Tutorial 09, lalu memilih mempertahankan pola yang dipakai tutorial. Saya juga menyamakan warna `AppBar` kedua formulir dengan halaman utama. Untuk validasi, model Django dipakai sebagai acuan aturan. Karena ringkasan dibuat di Flutter, pemeriksaan yang saya setujui dijalankan di form Flutter. Tes widget dipakai untuk memeriksa pesan validasi dan beberapa nilai batas.
+
+---
+
+### Minggu 13 (Tutorial 10 & Individual Assignment 9)
+
+* Melanjutkan integrasi Pengalaman dari Tutorial 10 dengan menambahkan Pendidikan sebagai bagian baru untuk Assignment 9. `ApiClient` mengambil daftar dari `GET /api/v1/educations/` tanpa token. Kartu **Lihat Pendidikan** dan opsi **Education** di `LeftDrawer` membuka daftar yang mendukung tarik untuk memuat ulang, indikator proses, kondisi kosong, dan tombol **Retry**. Ketuk entri untuk melihat institusi, gelar, deskripsi, kedua tanggal, UUID, dan informasi bintang.
+* Membuat model `Education` dengan `@JsonSerializable` untuk memetakan JSON snake_case. UUID dan informasi bintang dibaca dari respons server dan dikecualikan dari payload tulis. Gelar dan deskripsi menggunakan string kosong saat respons memuat JSON `null`. Kedua tanggal wajib diisi dan dikirim dalam format `yyyy-MM-dd`.
+* Melindungi pembukaan dan pengiriman form Pendidikan dengan `ensureLoggedIn()`. `ApiClient` memakai token dari `AuthState` untuk POST. Respons 401 menghapus sesi dan meminta login ulang sambil mempertahankan isian, sehingga pengguna bisa menekan **Save** lagi. Respons 403 memberi umpan balik tentang izin akun. Setelah simpan berhasil, konfirmasi ditampilkan dan daftar menampilkan entri terbaru.
+* Menambahkan pengujian `MockClient` untuk GET publik, serialisasi payload POST, dan penolakan izin. Tes widget Pendidikan mencakup navigasi dari Home dan drawer, kondisi kosong, **Retry**, refresh, login ulang setelah 401, dan detail entri yang baru tersimpan. Tes Pengalaman tetap memeriksa alur Tutorial 10.
+* Menambahkan badge CI dan menetapkan URL HTTPS PWS sebagai default untuk APK dari GitHub Actions. Build lokal untuk pengembangan menggunakan alamat emulator secara bawaan.
+
+---
+
+### Assignment 9
+
+1. `@JsonSerializable(fieldRename: FieldRename.snake)` menempatkan aturan konversi di model bertipe kuat. Form cukup membuat objek `Education`, sedangkan generator memetakan `institutionName` ke `institution_name`. Jika widget mengirim map dengan kunci `institutionName`, serializer tidak menemukan field wajib `institution_name` dan menolak POST dengan 400. `@JsonKey(includeToJson: false)` mempertahankan UUID serta informasi bintang untuk pembacaan sambil mengeluarkannya dari JSON tulis. Model menerima `null` pada gelar dan deskripsi dengan nilai bawaan string kosong. Tanggal mulai dan selesai merupakan field wajib di Django, sehingga form memastikan keduanya terisi sebelum mencoba POST.
+
+2. `initState()` membuat satu `Future` untuk setiap pembukaan list screen. `build()` dapat dipanggil ulang ketika ukuran layar, tema, atau state berubah. Membuat `Future` baru setiap kali `build()` dipanggil dapat memicu GET berulang, mengulang tampilan loading, dan membuat respons datang dalam urutan yang berbeda. Tombol **Retry**, tarikan untuk refresh, dan penyimpanan yang berhasil secara sengaja mengganti `Future`. `ApiException` mempertahankan status HTTP dan isi respons sehingga aplikasi dapat membedakan daftar kosong yang valid, 401 yang membutuhkan login ulang, dan 403 yang menunjukkan akun tidak punya izin. Jika semua kegagalan direpresentasikan dengan `null`, informasi untuk memilih respons UI tersebut hilang.
+
+3. `SessionAuthentication` membangun identitas dari sesi Django yang dirujuk oleh cookie browser. Permintaan yang mengubah data juga membutuhkan perlindungan CSRF. Pada Flutter, login ke `/api/v1/auth/token/` menghasilkan token yang disimpan di memori. Aplikasi menyertakannya lewat header `Authorization: Token <key>` pada operasi yang memerlukan autentikasi, dan Django mencabutnya saat logout berhasil. Aplikasi tidak perlu bergantung pada cookie sesi dan token CSRF dari halaman web. Django tetap mengaktifkan `SessionAuthentication` untuk pengguna website dan browsable API yang sudah login lewat browser. Sesudah autentikasi, aturan izin backend tetap menentukan siapa yang boleh melakukan POST.
+
+4. Job `build` memanggil reusable workflow `flutter_package.yml@v2`. Workflow memasang Flutter dan dependensi, menjalankan `build_runner` lewat input `setup`, memeriksa format dan hasil static analysis di `lib` serta `test`, lalu menjalankan tes dengan laporan coverage. `min_coverage: 0` tidak menetapkan ambang cakupan di atas nol, tetapi tes yang gagal tetap menggagalkan job. Job `build_apk` menunggu job itu lulus, memasang dependensi, menghasilkan ulang kode model, dan membangun APK release dengan `API_BASE_URL` sebelum mengunggahnya sebagai `app-release-apk`. Berkas `*.g.dart` diabaikan Git dan dikecualikan dari analisis langsung karena dapat dihasilkan kembali dari model dan versi dependensi yang dikunci. Kedua job menjalankan generator agar berkas `part` tersedia saat kode aplikasi diperiksa atau dikompilasi.
+
+---
+
+## 🤖 Pernyataan Penggunaan AI (AI Disclosure)
+
+* **Alat yang Digunakan:** Codex
+* **Strategi Prompting:**
+  * Memberikan PDF Individual Assignment 9 dan Tutorial 10, lalu meminta implementasi yang menargetkan nilai 4 dan dapat ditinjau secara lokal.
+  * Mengoreksi cakupan implementasi karena Pengalaman sudah dikerjakan di Tutorial 10 dan meminta Pendidikan sebagai bagian tambahan untuk Assignment 9.
+  * Meminta Codex mengikuti pola kode yang sudah dipakai dan format README minggu sebelumnya, serta melarang staging, commit, dan push.
+* **Bagian Spesifik yang Dibantu:**
+  * Memeriksa rubrik terhadap implementasi Tutorial 10 dan mencocokkan model `Education` serta payload Flutter dengan serializer dan aturan perizinan Django.
+  * Menambahkan daftar publik, detail, pengiriman form Pendidikan, penanganan 401, tes unit dan widget, serta draf jawaban reflektif. Menyesuaikan workflow artefak agar APK memakai URL PWS.
+* **Log Obrolan / Riwayat:** [Tautan log chat atau ringkasan obrolan]()
+
+### Analisis Kritis Keterbatasan AI & Perbaikan Manual
+
+Codex awalnya berfokus pada Pengalaman karena bagian tersebut memenuhi checklist minimum di PDF. Setelah saya menunjukkan bahwa integrasi itu sudah ada di commit Tutorial 10, cakupan dikoreksi menjadi Pendidikan. Skema `EducationSerializer` dipakai untuk memeriksa pemetaan nama institusi, field opsional, dan metadata bintang. Aturan tanggal juga diperiksa pada model Django karena tanggal selesai wajib pada Pendidikan.
+
+Aturan izin diperiksa di Django karena login yang sah belum cukup untuk menambah entri. Form membedakan 401 dari 403 dan meminta pengguna menekan **Save** lagi setelah login ulang agar POST tidak terkirim otomatis. Uji HTTP dengan `ApiClient` dan Django lokal pada database sementara mengonfirmasi GET publik, penyimpanan oleh superuser, 403 untuk akun tanpa izin, dan 401 setelah logout mencabut token. Tes dengan respons tiruan memeriksa payload, navigasi, dan kondisi layar yang dapat diulang. Status badge dan artefak GitHub ditentukan oleh run pada commit yang diperiksa.
