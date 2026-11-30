@@ -236,7 +236,7 @@ Saya memeriksa saran layout dan navigasi terhadap Tutorial 09, lalu memilih memp
 * **Bagian Spesifik yang Dibantu:**
   * Memeriksa rubrik terhadap implementasi Tutorial 10 dan mencocokkan model `Education` serta payload Flutter dengan serializer dan aturan perizinan Django.
   * Menambahkan daftar publik, detail, pengiriman form Pendidikan, penanganan 401, tes unit dan widget, serta draf jawaban reflektif. Menyesuaikan workflow artefak agar APK memakai URL PWS.
-* **Log Obrolan / Riwayat:** [Tautan log chat atau ringkasan obrolan]()
+* **Log Obrolan / Riwayat:** [Tautan log chat atau ringkasan obrolan](https://chatgpt.com/s/cx_6b0d6280e43c8191970d4a9236a315c1)
 
 ### Analisis Kritis Keterbatasan AI & Perbaikan Manual
 
